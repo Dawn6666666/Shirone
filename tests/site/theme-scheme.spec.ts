@@ -1,5 +1,59 @@
 import { expect, test } from "@playwright/test";
 
+test("the checked switch has equal end and vertical insets", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.locator("#display-settings-switch").click();
+	const control = page.locator("#display-setting .m3-switch");
+	const input = control.getByRole("checkbox");
+	if (!(await input.isChecked())) await control.click();
+	await expect(input).toBeChecked();
+	await expect
+		.poll(() =>
+			control.evaluate((element) => {
+				const track = element
+					.querySelector(".m3-switch__track")
+					?.getBoundingClientRect();
+				const thumb = element
+					.querySelector(".m3-switch__thumb")
+					?.getBoundingClientRect();
+				if (!track || !thumb) return false;
+				const inset = track.right - thumb.right;
+				return (
+					inset > 0 && Math.abs(inset - (track.height - thumb.height) / 2) < 0.1
+				);
+			}),
+		)
+		.toBe(true);
+});
+
+test("display settings still initialize when browser storage is blocked", async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+	await page.addInitScript(() => {
+		Object.defineProperty(window, "localStorage", {
+			get() {
+				throw new Error("storage blocked by test");
+			},
+		});
+	});
+	await page.goto("/");
+	await page.locator("#display-settings-switch").click();
+	await expect(
+		page.locator("#display-setting .m3-style-cell__dot").first(),
+	).toHaveAttribute("style", /background:\s*(#|rgb)/);
+	expect(
+		errors.filter(
+			(error) =>
+				error.includes("storage blocked by test") &&
+				!error.includes("astro/runtime/client/dev-toolbar/"),
+		),
+	).toEqual([]);
+});
+
 /**
  * The site-default scheme ships as static CSS (Layout.astro), so a visitor on
  * the default hue/style/spec must never get inline `--mc-*` overrides — not even
@@ -106,6 +160,42 @@ test.describe("color engine loading", () => {
 		expect(engineWarnings()).toBe(1);
 		// An unhandled rejection would arrive here as a page error.
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("retries applying the same custom scheme after the engine request fails", async ({
+		page,
+	}) => {
+		let blocked = true;
+		let requests = 0;
+		await page.route(
+			(url) => isEngineRequest(url.href),
+			(route) => {
+				requests++;
+				return blocked ? route.abort() : route.continue();
+			},
+		);
+		await page.addInitScript(() => localStorage.setItem("hue", "120"));
+		const failure = page.waitForEvent("console", {
+			predicate: (message) =>
+				message.text().includes("failed to load the color engine"),
+		});
+		await page.goto("/", { waitUntil: "networkidle" });
+		await failure;
+		expect(requests).toBe(1);
+
+		blocked = false;
+		await page.evaluate(async (moduleUrl) => {
+			const { applyCurrentScheme } = await import(moduleUrl);
+			applyCurrentScheme();
+		}, "/src/utils/theme-utils.ts");
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					document.documentElement.style.getPropertyValue("--mc-primary"),
+				),
+			)
+			.toMatch(/^#/);
+		expect(requests).toBe(2);
 	});
 
 	test("a visitor's own scheme is stored, then restored before load without the engine", async ({

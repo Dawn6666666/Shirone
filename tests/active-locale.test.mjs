@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { zh_CN } from "../src/i18n/languages/zh_CN.ts";
 import { LOCALE_NAMES, resolveLocaleName } from "../src/i18n/locale-aliases.ts";
 import { shironesActiveLocale } from "../src/integration/vite/active-locale.ts";
 
@@ -60,8 +61,25 @@ describe("shironesActiveLocale", () => {
 		assert.equal(plugin.load(join(src, "i18n", "locales.ts")), null);
 	});
 
+	it("includes only missing English entries in a non-English build", () => {
+		const home = zh_CN.home;
+		try {
+			delete zh_CN.home;
+			const code = shironesActiveLocale({ packageSrc: src }, "zh_CN").load(
+				target,
+			);
+			assert.match(code, /const fallback = \{"home":"Home"\}/);
+			assert.doesNotMatch(code, /languages\/en\.ts/);
+		} finally {
+			zh_CN.home = home;
+		}
+	});
+
 	it("falls back to English for an unknown language", () => {
-		const code = shironesActiveLocale({ packageSrc: src }, "fr").load(target);
-		assert.match(code, /import \{ en \} from "\.\/languages\/en\.ts";/);
+		for (const lang of ["fr", "constructor", "__proto__"]) {
+			assert.equal(resolveLocaleName(lang), "en");
+			const code = shironesActiveLocale({ packageSrc: src }, lang).load(target);
+			assert.match(code, /import \{ en \} from "\.\/languages\/en\.ts";/);
+		}
 	});
 });
