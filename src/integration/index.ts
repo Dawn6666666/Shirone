@@ -4,8 +4,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AstroIntegration } from "astro";
 import {
+	type CommentProvider,
 	expressiveCodeShared,
 	IMAGE_ENDPOINT_ROUTE,
+	isDisabledCommentBundleFile,
 	isMusicBundleFile,
 	MUSIC_SIDEBAR_VIRTUAL_ID,
 	mdxOptions,
@@ -68,7 +70,7 @@ export type {
 
 // NOTE: `defineCollections` function is no longer exported. The schemas
 // (`postSchema`, `momentSchema`, `specSchema`) are exported from
-// `shirone/collections` for users to use inline in their
+// `@matsuzakayuki/shirone/collections` for users to use inline in their
 // `src/content.config.ts` with \`defineCollection\` from "astro:content".
 // This ensures Astro's typegen works correctly in both source and package modes.
 
@@ -166,12 +168,29 @@ function createMusicSidebarPlugin(
 }
 
 /**
+ * Drops comment provider chunks that the active configuration cannot reach.
+ * See isDisabledCommentBundleFile for why Rollup emits them even when disabled.
+ */
+function createCommentProviderPlugin(activeProvider: CommentProvider | null) {
+	return {
+		name: "shirone:optional-comment-provider",
+		generateBundle(_options: unknown, bundle: Record<string, unknown>) {
+			for (const fileName of Object.keys(bundle)) {
+				if (isDisabledCommentBundleFile(fileName, activeProvider)) {
+					delete bundle[fileName];
+				}
+			}
+		},
+	};
+}
+
+/**
  * The Shirone theme, packaged as an Astro integration.
  *
  * ```js
  * // astro.config.mjs
  * import { defineConfig } from "astro/config";
- * import shirone from "shirone";
+ * import shirone from "@matsuzakayuki/shirone";
  *
  * export default defineConfig({
  *   integrations: [shirone()],
@@ -341,6 +360,18 @@ export function shirone(options: ShironeOptions = {}): AstroIntegration {
 					musicWidgetEnabled && resolveMusicOptions(musicConfig) !== null;
 				const umamiShareUrl = resolveUmamiOptions(umamiConfig)?.shareUrl;
 
+				const commentModule = await loadConfigModule(
+					paths,
+					"commentConfig",
+					registryRef,
+				);
+				const commentConfig = commentModule.commentConfig as unknown;
+				const resolveCommentOptions = commentModule.resolveCommentOptions as (
+					c: unknown,
+				) => { provider?: CommentProvider } | null;
+				const commentProvider =
+					resolveCommentOptions(commentConfig)?.provider ?? null;
+
 				// ── 2. Watch config files so the dev server restarts on edits ───
 				if (command === "dev" && existsSync(paths.configDir)) {
 					addWatchFile(pathToFileURL(paths.configDir));
@@ -376,6 +407,7 @@ export function shirone(options: ShironeOptions = {}): AstroIntegration {
 						subset: options.fonts?.subset ?? command === "build",
 						extraCharacters:
 							(options.fonts?.extraCharacters ?? "") + plugins.fontCharacters,
+						lang: siteConfig.lang,
 					},
 					{
 						info: (m) => logger.info(`[fonts] ${m}`),
@@ -477,6 +509,7 @@ export function shirone(options: ShironeOptions = {}): AstroIntegration {
 								musicEnabled,
 								musicConfig?.fullPlayer !== false,
 							),
+							createCommentProviderPlugin(commentProvider),
 							(await import("@tailwindcss/vite")).default(),
 						] as never,
 						optimizeDeps: {
