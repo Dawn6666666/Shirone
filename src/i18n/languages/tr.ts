@@ -42,6 +42,7 @@ export const tr: Translation = {
 
 	[Key.moments]: "Anlar",
 	[Key.momentsNoResults]: "Filtrelerle eşleşen an yok",
+	[Key.momentsLoadFailed]: "Anlar yüklenemedi",
 	[Key.momentsBanner]: "Kısa notlar — hayat, iş ve küçük mutluluklar.",
 	[Key.momentsCount]: "an",
 	[Key.momentsCounts]: "an",
@@ -398,7 +399,7 @@ export const tr: Translation = {
 	[Key.layoutGrid]: "Izgara",
 	[Key.resetConfirmTitle]: "Tema sıfırlansın mı?",
 	[Key.resetConfirmMessage]:
-		"Varsayılan renk tonu, renk stili ve renk spesifikasyonu geri yüklenecek.",
+		"Tüm görünüm ayarları sitenin varsayılanlarına dönecek.",
 	[Key.cancel]: "İptal",
 	[Key.reset]: "Sıfırla",
 

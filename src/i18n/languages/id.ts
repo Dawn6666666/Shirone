@@ -41,6 +41,7 @@ export const id: Translation = {
 
 	[Key.moments]: "Momen",
 	[Key.momentsNoResults]: "Tidak ada momen yang cocok dengan filter",
+	[Key.momentsLoadFailed]: "Gagal memuat momen",
 	[Key.momentsBanner]:
 		"Catatan singkat — kehidupan, karya, dan kebahagiaan kecil.",
 	[Key.momentsCount]: "momen",
@@ -399,7 +400,7 @@ export const id: Translation = {
 	[Key.textureScale]: "Ukuran pola",
 	[Key.resetConfirmTitle]: "Atur ulang tema?",
 	[Key.resetConfirmMessage]:
-		"Hue, gaya warna, dan spesifikasi warna akan dikembalikan ke bawaan.",
+		"Semua pengaturan tampilan akan dikembalikan ke bawaan situs.",
 	[Key.cancel]: "Batal",
 	[Key.reset]: "Atur ulang",
 
